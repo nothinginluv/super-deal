@@ -111,6 +111,8 @@ export interface BatchLookupResult {
 export interface LazadaClientOptions {
   /** Base URL without trailing slash. Default: `"https://data.addlivetag.com/lazada"`. */
   baseUrl?: string;
+  /** API key for data.addlivetag.com (sent via `X-API-Key` header). */
+  apiKey?: string;
   /** Request timeout in milliseconds. Default: `15000`. */
   timeoutMs?: number;
   /** Default locale (`locale` param). Default: `"en-US"`. */

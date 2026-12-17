@@ -20,6 +20,7 @@ const DEFAULT_LIMIT = 20;
 
 export class LazadaProductClient {
   private readonly baseUrl: string;
+  private readonly apiKey?: string;
   private readonly timeoutMs: number;
   private readonly defaultLocale?: string;
   private readonly defaultCacheTtlHours?: number;
@@ -27,6 +28,7 @@ export class LazadaProductClient {
 
   constructor(options: LazadaClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.apiKey = options.apiKey?.trim() || undefined;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.defaultLocale = options.defaultLocale;
     this.defaultCacheTtlHours = options.defaultCacheTtlHours;
@@ -328,8 +330,14 @@ export class LazadaProductClient {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
+      const headers = new Headers(init.headers);
+      if (this.apiKey && !headers.has("X-API-Key")) {
+        headers.set("X-API-Key", this.apiKey);
+      }
+
       const response = await this.fetchImpl(url, {
         ...init,
+        headers,
         signal: controller.signal,
       });
 

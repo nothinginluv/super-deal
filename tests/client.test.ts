@@ -79,12 +79,14 @@ describe("utils", () => {
 
 describe("LazadaProductClient", () => {
   it("fetches single product by ID with query options", async () => {
-    const calls: string[] = [];
+    const calls: Array<{ url: string; apiKey: string | null }> = [];
     const client = new LazadaProductClient({
+      apiKey: "my-secret-key",
       defaultLocale: "vi-VN",
       defaultCacheTtlHours: 12,
-      fetchImpl: async (input) => {
-        calls.push(String(input));
+      fetchImpl: async (input, init) => {
+        const headers = new Headers(init?.headers);
+        calls.push({ url: String(input), apiKey: headers.get("X-API-Key") });
         return new Response(
           JSON.stringify({
             status: "success",
@@ -103,7 +105,8 @@ describe("LazadaProductClient", () => {
 
     assert.equal(product?.itemId, 3235542573);
     assert.equal(calls.length, 1);
-    const url = new URL(calls[0]);
+    assert.equal(calls[0].apiKey, "my-secret-key");
+    const url = new URL(calls[0].url);
     assert.equal(url.pathname, "/lazada/product.php");
     assert.equal(url.searchParams.get("ids"), "3235542573");
     assert.equal(url.searchParams.get("locale"), "vi-VN");

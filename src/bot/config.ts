@@ -1,4 +1,5 @@
 export interface BotConfig {
+  addlivetagApiKey?: string;
   telegramBotToken: string;
   telegramWebhookSecret?: string;
   allowedChatIds: Set<string>;
@@ -28,6 +29,7 @@ export function loadBotConfig(env: NodeJS.ProcessEnv = process.env): BotConfig {
   const alertCooldownHours = Number(env.ALERT_COOLDOWN_HOURS ?? "6");
 
   return {
+    addlivetagApiKey: env.ADDLIVETAG_API_KEY?.trim() || undefined,
     telegramBotToken,
     telegramWebhookSecret: env.TELEGRAM_WEBHOOK_SECRET?.trim() || undefined,
     allowedChatIds,

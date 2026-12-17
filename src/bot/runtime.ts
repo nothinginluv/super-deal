@@ -13,6 +13,7 @@ export function createBotDependencies(
     config.upstashToken
   );
   const lazada = new LazadaProductClient({
+    apiKey: config.addlivetagApiKey,
     defaultLocale: "vi-VN",
     timeoutMs: 8_000,
   });
