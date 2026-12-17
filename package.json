@@ -1,0 +1,24 @@
+{
+  "name": "san-xanh-product-sdk",
+  "version": "1.0.0",
+  "description": "TypeScript/Node.js SDK for Sàn Xanh (Lazada) Product Data API (data.addlivetag.com)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.ts",
+    "example": "npm run build && node examples/basic.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}

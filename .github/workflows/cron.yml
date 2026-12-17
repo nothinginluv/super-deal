@@ -1,0 +1,17 @@
+name: Check San Xanh Deals
+
+on:
+  schedule:
+    # Chạy mỗi 15 phút (UTC)
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger-cron:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Vercel /api/cron
+        run: |
+          curl -fsS -X POST "${{ secrets.VERCEL_CRON_URL }}" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json"
