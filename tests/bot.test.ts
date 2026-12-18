@@ -62,54 +62,41 @@ function makeWatchItem(overrides: Partial<WatchItem> = {}): WatchItem {
   };
 }
 
-describe("deal-detector", () => {
-  it("triggers alert on new all-time low and significant drop", () => {
+describe("deal-detector (price change)", () => {
+  it("triggers alert when price decreases and marks new all-time low", () => {
     const item = makeWatchItem();
     const product = makeProduct(3235542573, 850000);
     const res = evaluateDeal(item, product, {
-      alertDropPercent: 10,
-      alertCooldownHours: 6,
-      now: new Date("2026-12-17T10:00:00.000Z"),
+      now: new Date("2026-12-18T01:00:00.000Z"),
     });
 
     assert.equal(res.shouldAlert, true);
+    assert.ok(res.reasons.includes("PRICE_DECREASED"));
     assert.ok(res.reasons.includes("NEW_ALL_TIME_LOW"));
-    assert.ok(res.reasons.includes("SIGNIFICANT_DROP"));
+    assert.equal(res.priceDiff, -100000);
     assert.equal(res.updatedItem.minPrice, 850000);
-    assert.equal(res.updatedItem.lastAlertedPrice, 850000);
+    assert.equal(res.updatedItem.lastPrice, 850000);
   });
 
-  it("suppresses duplicate alert within cooldown unless price drops deeper", () => {
-    const item = makeWatchItem({
-      targetPrice: 900000,
-      lastAlertedPrice: 850000,
-      lastAlertedAt: "2026-12-17T09:00:00.000Z",
+  it("triggers alert when price increases", () => {
+    const item = makeWatchItem({ lastPrice: 950000, minPrice: 900000 });
+    const product = makeProduct(3235542573, 1050000);
+    const res = evaluateDeal(item, product, {
+      now: new Date("2026-12-18T01:00:00.000Z"),
     });
 
-    // Same price 1 hour later -> suppressed
-    const samePrice = evaluateDeal(item, makeProduct(3235542573, 850000), {
-      alertDropPercent: 10,
-      alertCooldownHours: 6,
-      now: new Date("2026-12-17T10:00:00.000Z"),
-    });
-    assert.equal(samePrice.shouldAlert, false);
-
-    // Deeper drop 1 hour later -> alerts immediately
-    const deeperDrop = evaluateDeal(item, makeProduct(3235542573, 800000), {
-      alertDropPercent: 10,
-      alertCooldownHours: 6,
-      now: new Date("2026-12-17T10:00:00.000Z"),
-    });
-    assert.equal(deeperDrop.shouldAlert, true);
+    assert.equal(res.shouldAlert, true);
+    assert.deepEqual(res.reasons, ["PRICE_INCREASED"]);
+    assert.equal(res.priceDiff, 100000);
+    assert.equal(res.updatedItem.minPrice, 900000);
+    assert.equal(res.updatedItem.lastPrice, 1050000);
   });
 
-  it("does not alert when out of stock", () => {
-    const item = makeWatchItem({ targetPrice: 900000 });
-    const res = evaluateDeal(item, makeProduct(3235542573, 500000, 0, true), {
-      alertDropPercent: 10,
-      alertCooldownHours: 6,
-    });
+  it("does not alert when price is unchanged", () => {
+    const item = makeWatchItem({ lastPrice: 950000 });
+    const res = evaluateDeal(item, makeProduct(3235542573, 950000));
     assert.equal(res.shouldAlert, false);
+    assert.equal(res.reasons.length, 0);
   });
 });
 
@@ -127,8 +114,6 @@ describe("bot handlers & cron", () => {
       ALLOWED_CHAT_IDS: "1001",
       UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
       UPSTASH_REDIS_REST_TOKEN: "token",
-      ALERT_DROP_PERCENT: "10",
-      ALERT_COOLDOWN_HOURS: "6",
     });
 
     const lazada = new LazadaProductClient({
@@ -169,7 +154,7 @@ describe("bot handlers & cron", () => {
     };
   }
 
-  it("handles /add, /list, /remove and blocks unauthorized chat", async () => {
+  it("handles /add, /list, /remove and notifies on both price drop and price increase", async () => {
     const products: Record<string, ProductInfo> = {
       "3235542573": makeProduct(3235542573, 800000),
     };
@@ -184,7 +169,7 @@ describe("bot handlers & cron", () => {
 
     // /add
     const addRes = await handleTelegramUpdate(
-      { message: { chat: { id: 1001 }, text: "/add 3235542573 700000" } },
+      { message: { chat: { id: 1001 }, text: "/add 3235542573" } },
       deps
     );
     assert.equal(addRes.action, "add");
@@ -197,11 +182,21 @@ describe("bot handlers & cron", () => {
     );
     assert.match(sentMessages.at(-1)?.text ?? "", /3235542573/);
 
-    // Price drops -> runPriceCheckAll sends alert
+    // Price unchanged -> 0 alerts
+    const noChange = await runPriceCheckAll(deps);
+    assert.equal(noChange.alertsSent, 0);
+
+    // Price drops -> alert
     products["3235542573"] = makeProduct(3235542573, 650000);
-    const cronSummary = await runPriceCheckAll(deps);
-    assert.equal(cronSummary.alertsSent, 1);
-    assert.match(sentMessages.at(-1)?.text ?? "", /SĂN SALE GIÁ ĐÁY/);
+    const dropSummary = await runPriceCheckAll(deps);
+    assert.equal(dropSummary.alertsSent, 1);
+    assert.match(sentMessages.at(-1)?.text ?? "", /GIÁ GIẢM/);
+
+    // Price increases -> alert
+    products["3235542573"] = makeProduct(3235542573, 720000);
+    const upSummary = await runPriceCheckAll(deps);
+    assert.equal(upSummary.alertsSent, 1);
+    assert.match(sentMessages.at(-1)?.text ?? "", /GIÁ TĂNG/);
 
     // /remove
     await handleTelegramUpdate(

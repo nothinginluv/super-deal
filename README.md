@@ -55,7 +55,7 @@ Vào GitHub Repo → **Settings → Secrets and variables → Actions**, thêm 2
 
 ## Các lệnh Telegram Bot
 
-- `/add <link_hoặc_ID> [giá_mục_tiêu]` — Thêm sản phẩm (hỗ trợ cả link rút gọn `s.lazada.vn`, `c.lazada.vn`, `lzd.co`)
+- `/add <link_hoặc_ID>` — Thêm sản phẩm (hỗ trợ cả link rút gọn `s.lazada.vn`, `c.lazada.vn`, `lzd.co`)
 - `/list` — Xem danh sách đang theo dõi, giá hiện tại và giá đáy
 - `/remove <itemId>` — Xóa sản phẩm khỏi danh sách
-- `/check` — Kiểm tra giá mới nhất ngay lập tức
+- `/check` — Kiểm tra giá mới nhất ngay lập tức (tự động báo mỗi khi giá tăng hoặc giảm)

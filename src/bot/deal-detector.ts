@@ -2,36 +2,42 @@ import type { ProductInfo } from "../types.js";
 import type { WatchItem } from "./storage.js";
 
 export type AlertReason =
-  | "TARGET_REACHED"
-  | "NEW_ALL_TIME_LOW"
-  | "SIGNIFICANT_DROP";
+  | "PRICE_DECREASED"
+  | "PRICE_INCREASED"
+  | "NEW_ALL_TIME_LOW";
 
 export interface DealDetectorOptions {
-  alertDropPercent: number;
-  alertCooldownHours: number;
   now?: Date;
 }
 
 export interface DealEvaluation {
   shouldAlert: boolean;
   reasons: AlertReason[];
+  previousPrice: number;
+  priceDiff: number;
+  priceDiffPercent: number;
   dropFromInitialPercent: number;
   previousMinPrice: number;
   updatedItem: WatchItem;
 }
 
 /**
- * Evaluates whether a newly fetched `ProductInfo` triggers a "giá đáy / siêu ưu đãi"
- * alert for a tracked `WatchItem`, while enforcing anti-spam cooldowns.
+ * Evaluates whether a newly fetched `ProductInfo` has a price change
+ * (either increased or decreased) compared to `item.lastPrice`.
  */
 export function evaluateDeal(
   item: WatchItem,
   product: ProductInfo,
-  options: DealDetectorOptions
+  options: DealDetectorOptions = {}
 ): DealEvaluation {
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
+  const previousPrice = item.lastPrice;
   const previousMinPrice = item.minPrice;
+
+  const priceDiff = product.price - previousPrice;
+  const priceDiffPercent =
+    previousPrice > 0 ? (priceDiff / previousPrice) * 100 : 0;
 
   const dropFromInitialPercent =
     item.initialPrice > 0
@@ -39,33 +45,17 @@ export function evaluateDeal(
       : 0;
 
   const reasons: AlertReason[] = [];
-  const isAvailable = !product.outOfStock && product.stock > 0;
 
-  if (isAvailable) {
-    if (item.targetPrice !== undefined && product.price <= item.targetPrice) {
-      reasons.push("TARGET_REACHED");
-    }
+  if (product.price < previousPrice) {
+    reasons.push("PRICE_DECREASED");
     if (product.price < previousMinPrice) {
       reasons.push("NEW_ALL_TIME_LOW");
     }
-    if (dropFromInitialPercent >= options.alertDropPercent) {
-      reasons.push("SIGNIFICANT_DROP");
-    }
+  } else if (product.price > previousPrice) {
+    reasons.push("PRICE_INCREASED");
   }
 
-  let shouldAlert = reasons.length > 0;
-
-  // Anti-spam cooldown: suppress duplicate alerts unless price dropped even lower
-  if (shouldAlert && item.lastAlertedAt && item.lastAlertedPrice !== undefined) {
-    const isDeeperDrop = product.price < item.lastAlertedPrice;
-    if (!isDeeperDrop) {
-      const elapsedHours =
-        (now.getTime() - new Date(item.lastAlertedAt).getTime()) / 3_600_000;
-      if (elapsedHours < options.alertCooldownHours) {
-        shouldAlert = false;
-      }
-    }
-  }
+  const shouldAlert = reasons.length > 0;
 
   const updatedItem: WatchItem = {
     ...item,
@@ -82,6 +72,9 @@ export function evaluateDeal(
   return {
     shouldAlert,
     reasons,
+    previousPrice,
+    priceDiff,
+    priceDiffPercent,
     dropFromInitialPercent,
     previousMinPrice,
     updatedItem,

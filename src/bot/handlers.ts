@@ -35,13 +35,6 @@ export interface CronRunSummary {
   warnings: string[];
 }
 
-function parsePriceInput(raw: string | undefined): number | undefined {
-  if (!raw) return undefined;
-  const cleaned = raw.replace(/[.,_\s]/g, "").replace(/k$/i, "000");
-  const num = Number(cleaned);
-  return Number.isFinite(num) && num > 0 ? num : undefined;
-}
-
 export async function handleTelegramUpdate(
   update: TelegramUpdate,
   deps: BotDependencies
@@ -72,14 +65,16 @@ export async function handleTelegramUpdate(
       await deps.telegram.sendMessage(
         chatId,
         [
-          `🤖 <b>Bot Săn Giá Đáy Sàn Xanh (Lazada)</b>`,
+          `🤖 <b>Bot Theo Dõi Biến Động Giá Sàn Xanh (Lazada)</b>`,
           ``,
           `Các lệnh hỗ trợ:`,
-          `• <code>/add &lt;link_hoặc_ID&gt; [giá_mục_tiêu]</code> — Thêm sản phẩm cần canh`,
-          `  <i>Ví dụ: /add https://s.lazada.vn/s.nx6wD 500000</i>`,
+          `• <code>/add &lt;link_hoặc_ID&gt;</code> — Thêm sản phẩm cần theo dõi giá`,
+          `  <i>Ví dụ: /add https://s.lazada.vn/s.nx6wD</i>`,
           `• <code>/list</code> — Xem danh sách đang theo dõi`,
           `• <code>/remove &lt;itemId&gt;</code> — Xóa khỏi danh sách`,
           `• <code>/check</code> — Kiểm tra giá mới nhất ngay lập tức`,
+          ``,
+          `📌 Mỗi lần quét, nếu giá <b>tăng hoặc giảm</b> so với lần trước, bot sẽ báo ngay về Telegram.`,
         ].join("\n"),
         true
       );
@@ -91,12 +86,11 @@ export async function handleTelegramUpdate(
       if (!targetInput) {
         await deps.telegram.sendMessage(
           chatId,
-          "⚠️ Cú pháp: <code>/add &lt;link_hoặc_ID&gt; [giá_mục_tiêu]</code>"
+          "⚠️ Cú pháp: <code>/add &lt;link_hoặc_ID&gt;</code>"
         );
         return { handled: true, action: "add_invalid" };
       }
 
-      const targetPrice = parsePriceInput(args[1]);
       let product: ProductInfo | null = null;
 
       if (isHttpUrl(targetInput) && !extractLazadaItemId(targetInput)) {
@@ -131,7 +125,6 @@ export async function handleTelegramUpdate(
         itemId: String(product.itemId),
         productName: product.productName,
         productLink: product.productLink,
-        targetPrice,
         initialPrice: product.price,
         minPrice: product.price,
         lastPrice: product.price,
@@ -142,18 +135,14 @@ export async function handleTelegramUpdate(
 
       await deps.storage.upsertWatchItem(chatId, item);
 
-      const targetLine =
-        targetPrice !== undefined
-          ? `\n🎯 Giá mục tiêu: <b>${formatVnd(targetPrice)}</b>`
-          : `\n📉 Sẽ báo khi lập đáy mới hoặc giảm từ <b>${deps.config.alertDropPercent}%</b>`;
-
       await deps.telegram.sendMessage(
         chatId,
         [
-          `✅ <b>Đã thêm vào danh sách săn sale!</b>`,
+          `✅ <b>Đã thêm vào danh sách theo dõi!</b>`,
           `🛍 ${escapeHtml(product.productName)}`,
           `🆔 ID: <code>${escapeHtml(item.itemId)}</code>`,
-          `💰 Giá hiện tại: <b>${formatVnd(product.price)}</b>${targetLine}`,
+          `💰 Giá hiện tại: <b>${formatVnd(product.price)}</b>`,
+          `📌 Bot sẽ báo ngay mỗi khi giá thay đổi (tăng hoặc giảm).`,
         ].join("\n"),
         true
       );
@@ -279,11 +268,7 @@ async function checkWatchlistForChats(
       const product = productMap.get(item.itemId);
       if (!product) continue;
 
-      const evaluation = evaluateDeal(item, product, {
-        alertDropPercent: deps.config.alertDropPercent,
-        alertCooldownHours: deps.config.alertCooldownHours,
-        now,
-      });
+      const evaluation = evaluateDeal(item, product, { now });
 
       await deps.storage.upsertWatchItem(chatId, evaluation.updatedItem);
 

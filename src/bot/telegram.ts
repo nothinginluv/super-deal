@@ -1,6 +1,6 @@
 import type { ProductInfo } from "../types.js";
 import { formatVnd } from "../utils.js";
-import type { AlertReason, DealEvaluation } from "./deal-detector.js";
+import type { DealEvaluation } from "./deal-detector.js";
 import type { WatchItem } from "./storage.js";
 
 export interface TelegramMessagePayload {
@@ -55,39 +55,44 @@ export function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;");
 }
 
-const REASON_LABELS: Record<AlertReason, string> = {
-  TARGET_REACHED: "Chạm giá mục tiêu",
-  NEW_ALL_TIME_LOW: "Lập ĐÁY MỚI",
-  SIGNIFICANT_DROP: "Giảm sâu bất ngờ",
-};
-
 export function formatDealAlertMessage(
   evaluation: DealEvaluation,
   product: ProductInfo
 ): string {
-  const { reasons, dropFromInitialPercent, previousMinPrice, updatedItem } =
-    evaluation;
+  const {
+    reasons,
+    previousPrice,
+    priceDiff,
+    priceDiffPercent,
+    previousMinPrice,
+    updatedItem,
+  } = evaluation;
 
-  const badge = reasons.map((r) => REASON_LABELS[r]).join(" • ");
+  const isDown = priceDiff < 0;
+  const isNewLow = reasons.includes("NEW_ALL_TIME_LOW");
+  const header = isDown
+    ? isNewLow
+      ? `🔥📉 <b>GIÁ GIẢM &amp; LẬP ĐÁY MỚI!</b>`
+      : `📉 <b>GIÁ GIẢM!</b>`
+    : `📈 <b>GIÁ TĂNG!</b>`;
+
+  const sign = priceDiff > 0 ? "+" : "-";
+  const absDiff = Math.abs(priceDiff);
+  const absPct = Math.abs(priceDiffPercent).toFixed(1);
+  const stockStatus = product.outOfStock ? "⛔ Hết hàng" : `✅ Còn ${product.stock}`;
+
   const lines = [
-    `🔥 <b>SĂN SALE GIÁ ĐÁY!</b> (${escapeHtml(badge)})`,
+    header,
     ``,
     `🛍 <b>${escapeHtml(product.productName)}</b>`,
-    `💰 Giá hiện tại: <b>${formatVnd(product.price)}</b>`,
-    `📉 Đáy trước đó: ${formatVnd(previousMinPrice)} | Giá lúc thêm: ${formatVnd(updatedItem.initialPrice)}`,
+    `💰 Giá mới: <b>${formatVnd(product.price)}</b> (cũ: ${formatVnd(previousPrice)})`,
+    `📊 Biến động: <b>${sign}${formatVnd(absDiff)} (${sign}${absPct}%)</b>`,
+    `📉 Đáy đã ghi nhận: ${formatVnd(
+      Math.min(previousMinPrice, product.price)
+    )} | Lúc thêm: ${formatVnd(updatedItem.initialPrice)}`,
+    `📦 Tồn kho: ${stockStatus} | Đã bán 7 ngày: ${product.sales7d}`,
+    `🔗 <a href="${escapeHtml(product.productLink)}">Mở sản phẩm ngay</a>`,
   ];
-
-  if (dropFromInitialPercent > 0) {
-    lines.push(`📊 Giảm: <b>-${dropFromInitialPercent.toFixed(1)}%</b>`);
-  }
-  if (updatedItem.targetPrice !== undefined) {
-    lines.push(`🎯 Mục tiêu của bạn: ${formatVnd(updatedItem.targetPrice)}`);
-  }
-
-  lines.push(
-    `📦 Tồn kho: ${product.stock} | Đã bán 7 ngày: ${product.sales7d}`,
-    `🔗 <a href="${escapeHtml(product.productLink)}">Mở sản phẩm ngay</a>`
-  );
 
   return lines.join("\n");
 }
@@ -96,7 +101,7 @@ export function formatWatchlistMessage(items: WatchItem[]): string {
   if (items.length === 0) {
     return [
       `📭 Danh sách theo dõi đang trống.`,
-      `Dùng <code>/add &lt;link_hoặc_ID&gt; [giá_mục_tiêu]</code> để thêm sản phẩm.`,
+      `Dùng <code>/add &lt;link_hoặc_ID&gt;</code> để thêm sản phẩm.`,
     ].join("\n");
   }
 
@@ -104,16 +109,12 @@ export function formatWatchlistMessage(items: WatchItem[]): string {
 
   for (const [idx, item] of items.entries()) {
     const status = item.outOfStock ? "⛔ Hết hàng" : "✅ Còn hàng";
-    const target =
-      item.targetPrice !== undefined
-        ? ` | 🎯 Mục tiêu: ${formatVnd(item.targetPrice)}`
-        : "";
     lines.push(
       `${idx + 1}. <b>${escapeHtml(item.productName)}</b>`,
       `   ID: <code>${escapeHtml(item.itemId)}</code> | ${status}`,
       `   Hiện tại: <b>${formatVnd(item.lastPrice)}</b> | Đáy: ${formatVnd(
         item.minPrice
-      )}${target}`,
+      )}`,
       `   <a href="${escapeHtml(item.productLink)}">Xem sản phẩm</a>`,
       ``
     );

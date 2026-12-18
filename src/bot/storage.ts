@@ -2,7 +2,6 @@ export interface WatchItem {
   itemId: string;
   productName: string;
   productLink: string;
-  targetPrice?: number;
   initialPrice: number;
   minPrice: number;
   lastPrice: number;
