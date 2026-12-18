@@ -13,6 +13,7 @@ async function handleCron(request: Request): Promise<Response> {
 
   try {
     const summary = await runPriceCheckAll(deps);
+    console.log("[cron] completed:", JSON.stringify(summary));
     return Response.json({ ok: true, ...summary });
   } catch (err) {
     console.error("Cron error:", err);

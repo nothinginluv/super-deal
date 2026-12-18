@@ -15,7 +15,7 @@ export function createBotDependencies(
   const lazada = new LazadaProductClient({
     apiKey: config.addlivetagApiKey,
     defaultLocale: "vi-VN",
-    timeoutMs: 8_000,
+    timeoutMs: 25_000,
   });
   const telegram = new TelegramClient(config.telegramBotToken);
 
