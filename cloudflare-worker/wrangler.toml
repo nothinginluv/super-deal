@@ -1,0 +1,9 @@
+name = "super-deal-cron"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+VERCEL_CRON_URL = "https://super-deal-eosin.vercel.app/api/cron"
+
+[triggers]
+crons = ["*/15 * * * *"]
