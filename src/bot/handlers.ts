@@ -74,7 +74,7 @@ export async function handleTelegramUpdate(
           `• <code>/remove &lt;itemId&gt;</code> — Xóa khỏi danh sách`,
           `• <code>/check</code> — Kiểm tra giá mới nhất ngay lập tức`,
           ``,
-          `📌 Mỗi lần quét, nếu giá <b>tăng hoặc giảm</b> so với lần trước, bot sẽ báo ngay về Telegram.`,
+          `📌 Mỗi lần quét (15 phút), bot sẽ báo giá mới về Telegram kể cả khi giá tăng, giảm hoặc giữ nguyên.`,
         ].join("\n"),
         true
       );
@@ -142,7 +142,7 @@ export async function handleTelegramUpdate(
           `🛍 ${escapeHtml(product.productName)}`,
           `🆔 ID: <code>${escapeHtml(item.itemId)}</code>`,
           `💰 Giá hiện tại: <b>${formatVnd(product.price)}</b>`,
-          `📌 Bot sẽ báo ngay mỗi khi giá thay đổi (tăng hoặc giảm).`,
+          `📌 Bot sẽ báo định kỳ mỗi 15 phút về tình trạng giá (tăng, giảm hoặc giữ nguyên).`,
         ].join("\n"),
         true
       );

@@ -69,30 +69,41 @@ export function formatDealAlertMessage(
   } = evaluation;
 
   const isDown = priceDiff < 0;
+  const isUp = priceDiff > 0;
   const isNewLow = reasons.includes("NEW_ALL_TIME_LOW");
   const header = isDown
     ? isNewLow
       ? `🔥📉 <b>GIÁ GIẢM &amp; LẬP ĐÁY MỚI!</b>`
       : `📉 <b>GIÁ GIẢM!</b>`
-    : `📈 <b>GIÁ TĂNG!</b>`;
+    : isUp
+      ? `📈 <b>GIÁ TĂNG!</b>`
+      : `✅ <b>CẬP NHẬT GIÁ (GIỮ NGUYÊN)</b>`;
 
-  const sign = priceDiff > 0 ? "+" : "-";
-  const absDiff = Math.abs(priceDiff);
-  const absPct = Math.abs(priceDiffPercent).toFixed(1);
   const stockStatus = product.outOfStock ? "⛔ Hết hàng" : `✅ Còn ${product.stock}`;
 
   const lines = [
     header,
     ``,
     `🛍 <b>${escapeHtml(product.productName)}</b>`,
-    `💰 Giá mới: <b>${formatVnd(product.price)}</b> (cũ: ${formatVnd(previousPrice)})`,
-    `📊 Biến động: <b>${sign}${formatVnd(absDiff)} (${sign}${absPct}%)</b>`,
+    priceDiff === 0
+      ? `💰 Giá hiện tại: <b>${formatVnd(product.price)}</b> (không đổi)`
+      : `💰 Giá mới: <b>${formatVnd(product.price)}</b> (cũ: ${formatVnd(previousPrice)})`,
+  ];
+
+  if (priceDiff !== 0) {
+    const sign = priceDiff > 0 ? "+" : "-";
+    const absDiff = Math.abs(priceDiff);
+    const absPct = Math.abs(priceDiffPercent).toFixed(1);
+    lines.push(`📊 Biến động: <b>${sign}${formatVnd(absDiff)} (${sign}${absPct}%)</b>`);
+  }
+
+  lines.push(
     `📉 Đáy đã ghi nhận: ${formatVnd(
       Math.min(previousMinPrice, product.price)
     )} | Lúc thêm: ${formatVnd(updatedItem.initialPrice)}`,
     `📦 Tồn kho: ${stockStatus} | Đã bán 7 ngày: ${product.sales7d}`,
-    `🔗 <a href="${escapeHtml(product.productLink)}">Mở sản phẩm ngay</a>`,
-  ];
+    `🔗 <a href="${escapeHtml(product.productLink)}">Mở sản phẩm ngay</a>`
+  );
 
   return lines.join("\n");
 }

@@ -4,6 +4,7 @@ import type { WatchItem } from "./storage.js";
 export type AlertReason =
   | "PRICE_DECREASED"
   | "PRICE_INCREASED"
+  | "PRICE_UNCHANGED"
   | "NEW_ALL_TIME_LOW";
 
 export interface DealDetectorOptions {
@@ -53,9 +54,11 @@ export function evaluateDeal(
     }
   } else if (product.price > previousPrice) {
     reasons.push("PRICE_INCREASED");
+  } else {
+    reasons.push("PRICE_UNCHANGED");
   }
 
-  const shouldAlert = reasons.length > 0;
+  const shouldAlert = true;
 
   const updatedItem: WatchItem = {
     ...item,

@@ -92,11 +92,12 @@ describe("deal-detector (price change)", () => {
     assert.equal(res.updatedItem.lastPrice, 1050000);
   });
 
-  it("does not alert when price is unchanged", () => {
+  it("still alerts when price is unchanged (15-min heartbeat)", () => {
     const item = makeWatchItem({ lastPrice: 950000 });
     const res = evaluateDeal(item, makeProduct(3235542573, 950000));
-    assert.equal(res.shouldAlert, false);
-    assert.equal(res.reasons.length, 0);
+    assert.equal(res.shouldAlert, true);
+    assert.deepEqual(res.reasons, ["PRICE_UNCHANGED"]);
+    assert.equal(res.priceDiff, 0);
   });
 });
 
@@ -182,9 +183,10 @@ describe("bot handlers & cron", () => {
     );
     assert.match(sentMessages.at(-1)?.text ?? "", /3235542573/);
 
-    // Price unchanged -> 0 alerts
+    // Price unchanged -> heartbeat alert
     const noChange = await runPriceCheckAll(deps);
-    assert.equal(noChange.alertsSent, 0);
+    assert.equal(noChange.alertsSent, 1);
+    assert.match(sentMessages.at(-1)?.text ?? "", /GIỮ NGUYÊN/);
 
     // Price drops -> alert
     products["3235542573"] = makeProduct(3235542573, 650000);
